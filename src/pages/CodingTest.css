@@ -1,0 +1,252 @@
+.coding-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 2rem;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.coding-container header {
+  margin-bottom: 1.5rem;
+}
+
+.workspace {
+  display: flex;
+  gap: 1.5rem;
+  flex: 1;
+  min-height: 0;
+}
+
+.problem-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.editor-panel {
+  flex: 2;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--surface-border);
+  background: rgba(15, 23, 42, 0.4);
+}
+
+.panel-header h3 {
+  font-size: 1.1rem;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.editor-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.btn-sm {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+  gap: 0.4rem;
+}
+
+.sm {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}
+
+.problem-body {
+  padding: 1.5rem;
+  overflow-y: auto;
+  line-height: 1.6;
+}
+
+.test-cases-example {
+  margin-top: 1.5rem;
+}
+
+.test-cases-example h4 {
+  margin-bottom: 1rem;
+  color: var(--text-muted);
+}
+
+.example-block {
+  background: rgba(15, 23, 42, 0.6);
+  padding: 1rem;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  border: 1px solid var(--surface-border);
+  font-family: 'Outfit', monospace;
+  font-size: 0.9rem;
+}
+
+.var-type {
+  color: var(--primary);
+  margin-right: 0.5rem;
+  font-weight: 600;
+}
+
+.text-primary {
+  color: var(--primary);
+}
+
+.code-editor {
+  flex: 1;
+  background: #0d1117;
+  color: #c9d1d9;
+  border: none;
+  padding: 1.5rem;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 1rem;
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+}
+
+.code-editor:focus {
+  outline: none;
+}
+
+.console-panel {
+  height: 250px;
+  background: rgba(15, 23, 42, 0.9);
+  border-top: 1px solid var(--surface-border);
+  display: flex;
+  flex-direction: column;
+}
+
+.console-header {
+  padding: 0.75rem 1.5rem;
+  background: rgba(30, 41, 59, 0.8);
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.console-header h4 {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.console-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem 1.5rem;
+  font-family: 'Outfit', monospace;
+  font-size: 0.9rem;
+}
+
+.test-results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.test-result-item {
+  display: flex;
+  gap: 1rem;
+  padding: 0.75rem;
+  background: rgba(15, 23, 42, 0.5);
+  border-radius: 6px;
+  border-left: 3px solid transparent;
+}
+
+.test-result-item.pass {
+  border-left-color: var(--success);
+  background: rgba(16, 185, 129, 0.05);
+}
+
+.test-result-item.fail {
+  border-left-color: var(--error);
+  background: rgba(239, 68, 68, 0.05);
+}
+
+.res-icon {
+  padding-top: 0.1rem;
+}
+
+.test-result-item.pass .res-icon {
+  color: var(--success);
+}
+.test-result-item.fail .res-icon {
+  color: var(--error);
+}
+
+.res-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.text-error {
+  color: var(--error);
+}
+
+.success-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+.success-card {
+  padding: 3rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  box-shadow: 0 15px 40px rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.success-card h2 {
+  color: var(--text-main);
+  margin: 0;
+}
+
+.pyodide-loading-container {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--background);
+  z-index: 2000;
+  gap: 1.5rem;
+}
+
+.pyodide-loading-container h3 {
+  color: var(--primary);
+  font-size: 1.5rem;
+}
+
+.pyodide-loading-container p {
+  color: var(--text-muted);
+}
+
+.loader.large {
+  width: 50px;
+  height: 50px;
+  border-width: 4px;
+}
+

@@ -1,0 +1,101 @@
+.dashboard-container {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 2rem;
+  min-height: 100vh;
+}
+
+.dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem 2rem;
+  margin-bottom: 2rem;
+}
+
+.dashboard-header h2 {
+  font-size: 1.5rem;
+  color: var(--primary);
+  margin-bottom: 0.25rem;
+}
+
+.dashboard-header p {
+  color: var(--text-muted);
+}
+
+.levels-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.level-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem 2rem;
+  transition: all 0.3s ease;
+}
+
+.level-card:not(.locked):not(.completed):hover {
+  transform: translateX(10px);
+  border-color: rgba(99, 102, 241, 0.4);
+}
+
+.level-card.locked {
+  opacity: 0.6;
+  background: rgba(30, 41, 59, 0.4);
+}
+
+.level-card.completed {
+  border-color: var(--success);
+  background: rgba(16, 185, 129, 0.05);
+}
+
+.level-info h3 {
+  font-size: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.level-info p {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.status-badge.success {
+  background: rgba(16, 185, 129, 0.1);
+  color: var(--success);
+}
+
+.status-badge.locked {
+  background: rgba(148, 163, 184, 0.1);
+  color: var(--text-muted);
+}
+
+.status-badge.error {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--error);
+}
+
+.completion-banner {
+  margin-top: 2rem;
+  padding: 2rem;
+  text-align: center;
+  border-color: var(--success);
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.completion-banner h3 {
+  color: var(--success);
+  font-size: 1.5rem;
+  margin-bottom: 0.5rem;
+}
