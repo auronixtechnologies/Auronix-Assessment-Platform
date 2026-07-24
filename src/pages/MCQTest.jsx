@@ -11,28 +11,34 @@ export default function MCQTest() {
   const [answers, setAnswers] = useState({});
   const [timeLeft, setTimeLeft] = useState(15 * 60); // 15 mins
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [violations, setViolations] = useState(0);
-  const violationRef = React.useRef(0);
-  const [showWarning, setShowWarning] = useState(false);
+  const [violations, setViolations] = useState(() => {
+    const storageKey = `responses_${user.email}`;
+    const existingData = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    return existingData.level1?.tabSwitches || 0;
+  });
+  const violationRef = React.useRef(violations);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden && !isSubmitted) {
-        violationRef.current += 1;
-        setViolations(violationRef.current);
+        const newVal = violationRef.current + 1;
+        violationRef.current = newVal;
+        setViolations(newVal);
         
-        if (violationRef.current >= 3) {
-          handleTermination("Test terminated immediately: Maximum tab switches (3) exceeded.");
-        } else {
-          setShowWarning(true);
-          setTimeout(() => setShowWarning(false), 3000);
+        // Silently persist immediately in localStorage
+        const storageKey = `responses_${user.email}`;
+        const existingData = JSON.parse(localStorage.getItem(storageKey) || '{}');
+        if (!existingData.level1) {
+          existingData.level1 = {};
         }
+        existingData.level1.tabSwitches = newVal;
+        localStorage.setItem(storageKey, JSON.stringify(existingData));
       }
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [isSubmitted]);
+  }, [isSubmitted, user.email]);
 
   useEffect(() => {
     if (timeLeft <= 0 && !isSubmitted) {
@@ -80,7 +86,8 @@ export default function MCQTest() {
       score,
       total: mcqQuestions.length,
       timeTaken: (15 * 60) - timeLeft,
-      isTerminated
+      isTerminated,
+      tabSwitches: violationRef.current
     };
     
     localStorage.setItem(storageKey, JSON.stringify(existingData));
@@ -94,15 +101,6 @@ export default function MCQTest() {
 
   return (
     <div className="mcq-container animate-fade-in">
-      {showWarning && (
-        <div className="anti-cheat-warning animate-fade-in">
-          <AlertTriangle size={24} />
-          <div>
-            <strong>Warning!</strong>
-            <p>Tab switching is not allowed. Violation {violations}/3</p>
-          </div>
-        </div>
-      )}
       <header className="test-header glass-panel sticky-header">
         <div className="test-title">
           <h2>Level 1: Multiple Choice Questions</h2>

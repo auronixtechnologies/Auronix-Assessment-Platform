@@ -58,9 +58,12 @@ export default function CodingTest() {
 
   const [isRunning, setIsRunning] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [violations, setViolations] = useState(0);
-  const violationRef = React.useRef(0);
-  const [showWarning, setShowWarning] = useState(false);
+  const [violations, setViolations] = useState(() => {
+    const storageKey = `responses_${user.email}`;
+    const existingData = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    return existingData[levelKey]?.tabSwitches || 0;
+  });
+  const violationRef = React.useRef(violations);
   const [pyodide, setPyodide] = useState(null);
   const [isPyodideLoading, setIsPyodideLoading] = useState(true);
 
@@ -98,21 +101,24 @@ export default function CodingTest() {
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden && !isSubmitted) {
-        violationRef.current += 1;
-        setViolations(violationRef.current);
+        const newVal = violationRef.current + 1;
+        violationRef.current = newVal;
+        setViolations(newVal);
         
-        if (violationRef.current >= 3) {
-          handleTermination("Test terminated immediately: Maximum tab switches (3) exceeded.");
-        } else {
-          setShowWarning(true);
-          setTimeout(() => setShowWarning(false), 3000);
+        // Silently persist immediately in localStorage
+        const storageKey = `responses_${user.email}`;
+        const existingData = JSON.parse(localStorage.getItem(storageKey) || '{}');
+        if (!existingData[levelKey]) {
+          existingData[levelKey] = {};
         }
+        existingData[levelKey].tabSwitches = newVal;
+        localStorage.setItem(storageKey, JSON.stringify(existingData));
       }
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [isSubmitted]);
+  }, [isSubmitted, user.email, levelKey]);
 
   useEffect(() => {
     if (!questions.length) navigate('/dashboard');
@@ -244,7 +250,8 @@ sys.stdout = io.StringIO()
       results,
       passedAll: allPassed,
       timeTaken: (levelTimeMap[level] || 1800) - timeLeft,
-      isTerminated
+      isTerminated,
+      tabSwitches: violationRef.current
     };
     
     localStorage.setItem(storageKey, JSON.stringify(existingData));
@@ -273,15 +280,6 @@ sys.stdout = io.StringIO()
 
   return (
     <div className="coding-container animate-fade-in">
-      {showWarning && (
-        <div className="anti-cheat-warning animate-fade-in">
-          <AlertTriangle size={24} />
-          <div>
-            <strong>Warning!</strong>
-            <p>Tab switching is not allowed. Violation {violations}/3</p>
-          </div>
-        </div>
-      )}
       <header className="test-header glass-panel">
         <div className="test-title">
           <h2>{levelTitleMap[level]}</h2>

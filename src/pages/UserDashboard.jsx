@@ -8,7 +8,7 @@ export default function UserDashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [userState, setUserState] = useState({});
-  const [progress, setProgress] = useState(0); 
+  const [progress, setProgress] = useState(0);
 
   useEffect(() => {
     // Check local storage for test progress
@@ -51,6 +51,15 @@ export default function UserDashboard() {
     }
   ];
 
+  const handleResetAllProgress = () => {
+    if (window.confirm("Are you sure you want to reset all your test progress? This will clear all your answers and start fresh.")) {
+      localStorage.removeItem(`responses_${user.email}`);
+      setUserState({});
+      setProgress(0);
+      window.location.reload();
+    }
+  };
+
   return (
     <div className="dashboard-container animate-fade-in">
       <header className="dashboard-header glass-panel">
@@ -58,10 +67,15 @@ export default function UserDashboard() {
           <h2>Welcome, {user.name}</h2>
           <p>Complete the assessment modules sequentially.</p>
         </div>
-        <button onClick={logout} className="btn btn-secondary">
-          <LogOut size={18} style={{ marginRight: '8px' }} />
-          Logout
-        </button>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button onClick={handleResetAllProgress} className="btn btn-secondary text-error border-error">
+            Reset Progress
+          </button>
+          <button onClick={logout} className="btn btn-secondary">
+            <LogOut size={18} style={{ marginRight: '8px' }} />
+            Logout
+          </button>
+        </div>
       </header>
 
       <div className="levels-container">
@@ -71,7 +85,7 @@ export default function UserDashboard() {
               <h3>{level.title}</h3>
               <p>{level.desc}</p>
             </div>
-            
+
             <div className="level-action">
               {userState[`level${level.id}`]?.isTerminated ? (
                 <div className="status-badge error">
@@ -86,7 +100,7 @@ export default function UserDashboard() {
                   <Lock size={18} /> Locked
                 </div>
               ) : (
-                <button 
+                <button
                   className="btn btn-primary"
                   onClick={() => navigate(level.path)}
                 >
@@ -98,7 +112,7 @@ export default function UserDashboard() {
           </div>
         ))}
       </div>
-      
+
       {progress === 3 && (
         <div className="completion-banner glass-panel animate-fade-in">
           <h3>🎉 Assessment Completed!</h3>
