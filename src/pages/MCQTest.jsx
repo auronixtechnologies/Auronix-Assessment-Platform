@@ -144,7 +144,7 @@ export default function MCQTest() {
           <button 
             className="btn btn-primary submit-test-btn"
             onClick={() => handleSubmit(false)}
-            disabled={Object.keys(answers).length < mcqQuestions.length}
+            disabled={false}
           >
             {Object.keys(answers).length < mcqQuestions.length 
               ? `Answered ${Object.keys(answers).length}/${mcqQuestions.length} Questions` 

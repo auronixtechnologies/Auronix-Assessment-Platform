@@ -2,19 +2,61 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { codingQuestions } from '../data/questions';
-import { Clock, Play, CheckCircle, Code2, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Clock, Play, CheckCircle, Code2, AlertTriangle, ArrowRight, Save, Database, AlertCircle, FileText, ChevronRight } from 'lucide-react';
 import './CodingTest.css';
 
 export default function CodingTest() {
-  const { level } = useParams(); // 'easy' or 'medium'
+  const { level } = useParams(); // 'easy', 'medium', 'hard'
   const { user } = useAuth();
   const navigate = useNavigate();
-  
-  const questionData = codingQuestions[level];
-  const [code, setCode] = useState(questionData?.starterCode || '');
-  const [timeLeft, setTimeLeft] = useState(questionData?.timeLimit || 3600);
+
+  const levelMap = { easy: 'level1', medium: 'level2', hard: 'level3' };
+  const levelKey = levelMap[level];
+  const levelTitleMap = { easy: 'Level 1: SQL Easy', medium: 'Level 2: SQL Medium', hard: 'Level 3: SQL Hard' };
+  const levelTimeMap = { easy: 30 * 60, medium: 45 * 60, hard: 60 * 60 };
+
+  const questions = codingQuestions[level] || [];
+  const [activeIdx, setActiveIdx] = useState(0);
+
+  const [answers, setAnswers] = useState(() => {
+    const storageKey = `responses_${user.email}`;
+    const existingData = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    const savedLevelData = existingData[levelKey];
+    if (savedLevelData && savedLevelData.answers) {
+      return savedLevelData.answers;
+    }
+    const initial = {};
+    questions.forEach((q) => {
+      initial[q.id] = q.starterCode;
+    });
+    return initial;
+  });
+
+  const [results, setResults] = useState(() => {
+    const storageKey = `responses_${user.email}`;
+    const existingData = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    const savedLevelData = existingData[levelKey];
+    if (savedLevelData && savedLevelData.results) {
+      return savedLevelData.results;
+    }
+    const initial = {};
+    questions.forEach((q) => {
+      initial[q.id] = { tested: false, passed: false, error: null };
+    });
+    return initial;
+  });
+
+  const [timeLeft, setTimeLeft] = useState(() => {
+    const storageKey = `responses_${user.email}`;
+    const existingData = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    const savedLevelData = existingData[levelKey];
+    if (savedLevelData && savedLevelData.timeLeft !== undefined) {
+      return savedLevelData.timeLeft;
+    }
+    return levelTimeMap[level] || 1800;
+  });
+
   const [isRunning, setIsRunning] = useState(false);
-  const [testResults, setTestResults] = useState(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [violations, setViolations] = useState(0);
   const violationRef = React.useRef(0);
@@ -22,21 +64,26 @@ export default function CodingTest() {
   const [pyodide, setPyodide] = useState(null);
   const [isPyodideLoading, setIsPyodideLoading] = useState(true);
 
+  const activeQ = questions[activeIdx];
+  const currentCode = answers[activeQ?.id] || '';
+  const currentResult = results[activeQ?.id];
+
   useEffect(() => {
     async function initPyodide() {
       try {
         if (!window.loadPyodide) {
-           // Fallback if not loaded in index.html yet
            const script = document.createElement("script");
            script.src = "https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js";
            script.onload = async () => {
              const py = await window.loadPyodide();
+             await py.loadPackage("sqlite3");
              setPyodide(py);
              setIsPyodideLoading(false);
            };
            document.head.appendChild(script);
         } else {
           const py = await window.loadPyodide();
+          await py.loadPackage("sqlite3");
           setPyodide(py);
           setIsPyodideLoading(false);
         }
@@ -68,15 +115,15 @@ export default function CodingTest() {
   }, [isSubmitted]);
 
   useEffect(() => {
-    if (!questionData) navigate('/dashboard');
+    if (!questions.length) navigate('/dashboard');
     
-    // Check if already submitted
+    // Check if already completed
     const storageKey = `responses_${user.email}`;
     const existingData = JSON.parse(localStorage.getItem(storageKey) || '{}');
-    if (existingData[`level${questionData.id}`]) {
+    if (existingData[levelKey] && existingData[levelKey].passedAll) {
        setIsSubmitted(true);
     }
-  }, [level, navigate, questionData, user.email]);
+  }, [level, navigate, questions, user.email, levelKey]);
 
   useEffect(() => {
     if (timeLeft <= 0 && !isSubmitted) {
@@ -87,58 +134,24 @@ export default function CodingTest() {
     if (isSubmitted) return;
 
     const timer = setInterval(() => {
-      setTimeLeft(prev => prev - 1);
+      setTimeLeft(prev => {
+        const nextTime = prev - 1;
+        // Keep saving time left to localStorage so page refresh doesn't reset it
+        const storageKey = `responses_${user.email}`;
+        const existingData = JSON.parse(localStorage.getItem(storageKey) || '{}');
+        if (existingData[levelKey]) {
+          existingData[levelKey].timeLeft = nextTime;
+          localStorage.setItem(storageKey, JSON.stringify(existingData));
+        } else {
+          existingData[levelKey] = { timeLeft: nextTime };
+          localStorage.setItem(storageKey, JSON.stringify(existingData));
+        }
+        return nextTime;
+      });
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [timeLeft, isSubmitted]);
-
-  const runTests = async () => {
-    if (!pyodide) return alert("Pyodide is still loading, please wait...");
-    setIsRunning(true);
-    setTestResults(null);
-    
-    try {
-      // Capture stdout
-      await pyodide.runPythonAsync(`
-import sys
-import io
-sys.stdout = io.StringIO()
-      `);
-
-      // Build python payload
-      const fullCode = questionData.testCodeTemplate(code);
-      
-      // Execute
-      await pyodide.runPythonAsync(fullCode);
-      
-      // Get output
-      const stdout = await pyodide.runPythonAsync("sys.stdout.getvalue()");
-      const outputs = stdout.trim().split('\n');
-
-      // Check results
-      let passed = 0;
-      const results = questionData.testCases.map((tc, idx) => {
-        const actual = outputs[idx] !== undefined ? outputs[idx].trim() : 'Error/No Output';
-        const isPass = actual.replace(/\s/g, '').toLowerCase() === tc.expected.replace(/\s/g, '').toLowerCase();
-        if (isPass) passed++;
-        return { ...tc, actual, isPass };
-      });
-
-      setTestResults({
-        passed,
-        total: questionData.testCases.length,
-        details: results,
-        stderr: '' // Pyodide stderr can be captured similarly if needed
-      });
-      
-    } catch (error) {
-      console.error('Execution error:', error);
-      alert(`Execution Error: ${error.message}. Please check your code syntax.`);
-    } finally {
-      setIsRunning(false);
-    }
-  };
+  }, [timeLeft, isSubmitted, levelKey, user.email]);
 
   const handleTermination = (reason) => {
     if (isSubmitted) return;
@@ -147,16 +160,90 @@ sys.stdout = io.StringIO()
     navigate('/dashboard');
   };
 
+  const handleCodeChange = (newVal) => {
+    setAnswers(prev => ({
+      ...prev,
+      [activeQ.id]: newVal
+    }));
+  };
+
+  const validateQuery = async () => {
+    if (!pyodide) return alert("Pyodide is still loading, please wait...");
+    setIsRunning(true);
+    
+    try {
+      // 1. Reset stdout
+      await pyodide.runPythonAsync(`
+import sys
+import io
+sys.stdout = io.StringIO()
+      `);
+
+      // 2. Load the verifyScript
+      await pyodide.runPythonAsync(activeQ.verifyScript);
+
+      // 3. Expose user query
+      pyodide.globals.set("user_query", currentCode);
+
+      // 4. Evaluate verify(user_query)
+      const resultJson = await pyodide.runPythonAsync("json.dumps(verify(user_query))");
+      const res = JSON.parse(resultJson);
+
+      // 5. Save verification outcome
+      const updatedResults = {
+        ...results,
+        [activeQ.id]: {
+          tested: true,
+          passed: res.passed,
+          error: res.error
+        }
+      };
+      setResults(updatedResults);
+
+      // Update responses cache in localStorage
+      const storageKey = `responses_${user.email}`;
+      const existingData = JSON.parse(localStorage.getItem(storageKey) || '{}');
+      if (!existingData[levelKey]) existingData[levelKey] = {};
+      existingData[levelKey].answers = {
+        ...answers,
+        [activeQ.id]: currentCode
+      };
+      existingData[levelKey].results = updatedResults;
+      localStorage.setItem(storageKey, JSON.stringify(existingData));
+
+    } catch (error) {
+      console.error('SQL Execution error:', error);
+      setResults(prev => ({
+        ...prev,
+        [activeQ.id]: {
+          tested: true,
+          passed: false,
+          error: error.message
+        }
+      }));
+    } finally {
+      setIsRunning(false);
+    }
+  };
+
   const handleSubmit = (isTerminated = false) => {
+    const allPassed = Object.values(results).every(r => r.passed);
+    
+    if (!allPassed && !isTerminated) {
+      alert("Please ensure all 5 SQL questions pass validation before submitting!");
+      return;
+    }
+
     setIsSubmitted(true);
     
     const storageKey = `responses_${user.email}`;
     const existingData = JSON.parse(localStorage.getItem(storageKey) || '{}');
     
-    existingData[`level${questionData.id}`] = {
-      code,
-      testResults,
-      timeTaken: questionData.timeLimit - timeLeft,
+    existingData[levelKey] = {
+      answers,
+      results,
+      passedAll: allPassed,
+      timeTaken: (levelTimeMap[level] || 1800) - timeLeft,
       isTerminated
     };
     
@@ -170,17 +257,19 @@ sys.stdout = io.StringIO()
     return h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
   };
 
+  const allPassed = Object.values(results).every(r => r.passed);
+
   if (isPyodideLoading) {
     return (
       <div className="pyodide-loading-container">
         <div className="loader large"></div>
-        <h3>Initializing Python Environment</h3>
-        <p>This may take a few seconds on the first load...</p>
+        <h3>Initializing SQLite Sandbox</h3>
+        <p>Setting up in-browser SQL compilation environment...</p>
       </div>
     );
   }
 
-  if (!questionData) return null;
+  if (!activeQ) return null;
 
   return (
     <div className="coding-container animate-fade-in">
@@ -195,7 +284,7 @@ sys.stdout = io.StringIO()
       )}
       <header className="test-header glass-panel">
         <div className="test-title">
-          <h2>Level {questionData.id}: {questionData.title}</h2>
+          <h2>{levelTitleMap[level]}</h2>
         </div>
         
         <div className={`timer ${timeLeft < 300 ? 'warning' : ''}`}>
@@ -205,85 +294,106 @@ sys.stdout = io.StringIO()
       </header>
 
       <div className="workspace">
+        {/* Navigation Sidebar for Questions */}
+        <div className="questions-sidebar glass-panel">
+          <div className="sidebar-header">
+            <Database size={18} className="text-primary" />
+            <h4>Questions ({questions.filter(q => results[q.id]?.passed).length}/{questions.length})</h4>
+          </div>
+          <div className="sidebar-list">
+            {questions.map((q, idx) => {
+              const res = results[q.id];
+              let statusClass = 'pending';
+              if (res?.tested) {
+                statusClass = res.passed ? 'passed' : 'failed';
+              }
+              return (
+                <button
+                  key={q.id}
+                  className={`sidebar-item ${idx === activeIdx ? 'active' : ''} ${statusClass}`}
+                  onClick={() => setActiveIdx(idx)}
+                >
+                  <div className="q-nav-info">
+                    <span className="q-num">Q{idx + 1}</span>
+                    <span className="q-title-text">{q.title}</span>
+                  </div>
+                  <ChevronRight size={14} className="chevron" />
+                </button>
+              );
+            })}
+          </div>
+          <div className="sidebar-footer">
+            <button
+              className="btn btn-primary w-full submit-level-btn"
+              onClick={() => handleSubmit(false)}
+              disabled={isSubmitted || !allPassed}
+            >
+              <CheckCircle size={18} />
+              Submit Level
+            </button>
+          </div>
+        </div>
+
+        {/* Problem description panel */}
         <div className="problem-panel glass-panel">
           <div className="panel-header">
-            <Code2 size={20} className="text-primary"/>
-            <h3>Problem Description</h3>
+            <FileText size={18} className="text-primary"/>
+            <h3>Question {activeIdx + 1}: {activeQ.title}</h3>
           </div>
           <div className="problem-body">
-            <p>{questionData.description}</p>
-            
-            <div className="test-cases-example">
-              <h4>Example Cases:</h4>
-              {questionData.testCases.slice(0, 3).map((tc, i) => (
-                <div key={i} className="example-block">
-                  <span className="var-type">Input:</span> <code>{tc.input}</code><br/>
-                  <span className="var-type">Output:</span> <code>{tc.expected}</code>
-                </div>
-              ))}
+            <div className="question-desc-section">
+              <p style={{ whiteSpace: 'pre-line' }}>{activeQ.description}</p>
             </div>
           </div>
         </div>
 
+        {/* Editor panel */}
         <div className="editor-panel glass-panel">
           <div className="panel-header">
-            <h3>Python 3</h3>
+            <h3>SQL Editor</h3>
             <div className="editor-actions">
               {!isSubmitted && (
-                <>
-                  <button 
-                    className="btn btn-secondary btn-sm" 
-                    onClick={runTests}
-                    disabled={isRunning}
-                  >
-                    {isRunning ? <span className="loader sm"></span> : <><Play size={16} /> Run Tests</>}
-                  </button>
-                  <button 
-                    className="btn btn-primary btn-sm"
-                    onClick={() => handleSubmit(false)}
-                    disabled={!testResults || testResults.passed === 0}
-                  >
-                    Submit Level {questionData.id}
-                  </button>
-                </>
+                <button 
+                  className="btn btn-secondary btn-sm" 
+                  onClick={validateQuery}
+                  disabled={isRunning}
+                >
+                  {isRunning ? <span className="loader sm"></span> : <><Play size={16} /> Validate Query</>}
+                </button>
               )}
             </div>
           </div>
           
           <textarea 
             className="code-editor"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
+            value={currentCode}
+            onChange={(e) => handleCodeChange(e.target.value)}
             spellCheck="false"
             disabled={isSubmitted}
+            placeholder="Type your SQL query here..."
           />
 
-          {testResults && (
+          {currentResult?.tested && (
             <div className="console-panel">
               <div className="console-header">
-                <h4>Execution Results {testResults.error ? '' : `(${testResults.passed}/${testResults.total} Passed)`}</h4>
+                <h4>Validation Result</h4>
               </div>
               <div className="console-body">
-                {testResults.error ? (
-                  <div className="text-error">{testResults.error}</div>
-                ) : testResults.stderr ? (
-                  <div className="text-error">
-                    <strong>Error Output:</strong>
-                    <pre>{testResults.stderr}</pre>
+                {currentResult.passed ? (
+                  <div className="validation-success animate-fade-in">
+                    <CheckCircle size={20} className="text-success" />
+                    <div>
+                      <strong className="text-success">Validation Successful!</strong>
+                      <p>Your query successfully satisfied all requirements and constraints.</p>
+                    </div>
                   </div>
                 ) : (
-                  <div className="test-results-list">
-                    {testResults.details.map((res, i) => (
-                      <div key={i} className={`test-result-item ${res.isPass ? 'pass' : 'fail'}`}>
-                        <div className="res-icon">
-                          {res.isPass ? <CheckCircle size={16} /> : <AlertTriangle size={16} />}
-                        </div>
-                        <div className="res-details">
-                          <div>Input: <code>{res.input}</code></div>
-                          <div>Expected: <code>{res.expected}</code> | Actual: <code>{res.actual}</code></div>
-                        </div>
-                      </div>
-                    ))}
+                  <div className="validation-failed animate-fade-in">
+                    <AlertCircle size={20} className="text-error" />
+                    <div>
+                      <strong className="text-error">Validation Failed</strong>
+                      <pre className="error-message">{currentResult.error}</pre>
+                    </div>
                   </div>
                 )}
               </div>
@@ -292,9 +402,10 @@ sys.stdout = io.StringIO()
 
           {isSubmitted && (
             <div className="success-overlay">
-              <div className="success-card glass-panel">
+              <div className="success-card glass-panel animate-fade-in">
                 <CheckCircle size={48} color="var(--success)" />
                 <h2>Level Completed!</h2>
+                <p>You've successfully solved all SQL challenges in this level.</p>
                 <button 
                   className="btn btn-primary"
                   onClick={() => navigate('/dashboard')}

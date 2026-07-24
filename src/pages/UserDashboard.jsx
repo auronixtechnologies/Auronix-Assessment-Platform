@@ -17,9 +17,9 @@ export default function UserDashboard() {
       const data = JSON.parse(storedResponses);
       setUserState(data);
       let currProgress = 0;
-      if (data.level1 && !data.level1.isTerminated) currProgress = 1;
-      if (data.level2 && !data.level2.isTerminated) currProgress = 2;
-      if (data.level3 && !data.level3.isTerminated) currProgress = 3;
+      if (data.level1 && !data.level1.isTerminated && data.level1.passedAll) currProgress = 1;
+      if (data.level2 && !data.level2.isTerminated && data.level2.passedAll && currProgress === 1) currProgress = 2;
+      if (data.level3 && !data.level3.isTerminated && data.level3.passedAll && currProgress === 2) currProgress = 3;
       setProgress(currProgress);
     }
   }, [user.email]);
@@ -27,26 +27,26 @@ export default function UserDashboard() {
   const levels = [
     {
       id: 1,
-      title: 'Level 1: Multiple Choice (15 mins)',
-      desc: 'Test your fundamental knowledge in Python data structures and behaviors.',
-      path: '/mcq',
-      isCompleted: userState.level1 && !userState.level1.isTerminated,
+      title: 'Level 1: SQL Easy (30 mins)',
+      desc: 'Master SQL basics: CREATE TABLE, INSERT, UPDATE, DELETE, and SELECT.',
+      path: '/coding/easy',
+      isCompleted: userState.level1 && !userState.level1.isTerminated && userState.level1.passedAll,
       isLocked: false
     },
     {
       id: 2,
-      title: 'Level 2: Coding Easy (60 mins)',
-      desc: 'Implement a two-pointer palindrome check.',
-      path: '/coding/easy',
-      isCompleted: userState.level2 && !userState.level2.isTerminated,
+      title: 'Level 2: SQL Medium (45 mins)',
+      desc: 'Query data with WHERE, ORDER BY, DISTINCT, GROUP BY, and HAVING.',
+      path: '/coding/medium',
+      isCompleted: userState.level2 && !userState.level2.isTerminated && userState.level2.passedAll,
       isLocked: progress < 1
     },
     {
       id: 3,
-      title: 'Level 3: Coding Medium (60 mins)',
-      desc: 'Solve the classic Two Sum problem using a two-pointer approach.',
-      path: '/coding/medium',
-      isCompleted: userState.level3 && !userState.level3.isTerminated,
+      title: 'Level 3: SQL Hard (60 mins)',
+      desc: 'Solve complex database scenarios using JOINs, subqueries, and window functions.',
+      path: '/coding/hard',
+      isCompleted: userState.level3 && !userState.level3.isTerminated && userState.level3.passedAll,
       isLocked: progress < 2
     }
   ];
